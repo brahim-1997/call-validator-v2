@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Call Validator{% endblock %} — CallGuard Pro</title>
+
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+    <style>
+        :root {
+            --primary:      #1a56db;
+            --primary-dark: #1240a8;
+            --success:      #057a55;
+            --danger:       #c81e1e;
+            --warning:      #92400e;
+            --neutral-50:   #f9fafb;
+            --neutral-100:  #f3f4f6;
+            --neutral-200:  #e5e7eb;
+            --neutral-700:  #374151;
+            --neutral-900:  #111827;
+            --sidebar-w:    240px;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--neutral-50);
+            color: var(--neutral-900);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+        }
+
+        /* ── Sidebar ─────────────────────────────────────────── */
+        .sidebar {
+            width: var(--sidebar-w);
+            min-height: 100vh;
+            background: var(--neutral-900);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0; left: 0;
+            z-index: 100;
+        }
+        .sidebar-brand {
+            padding: 1.5rem 1.25rem 1rem;
+            border-bottom: 1px solid rgba(255,255,255,.08);
+        }
+        .sidebar-brand h1 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #fff;
+            margin: 0;
+            letter-spacing: -.3px;
+        }
+        .sidebar-brand small {
+            color: #9ca3af;
+            font-size: .7rem;
+            display: block;
+            margin-top: 2px;
+        }
+        .sidebar-logo {
+            width: 32px; height: 32px;
+            background: var(--primary);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: .5rem;
+        }
+        .sidebar-logo i { color: #fff; font-size: 1rem; }
+
+        .sidebar-nav { padding: .75rem 0; flex: 1; }
+        .sidebar-nav a {
+            display: flex;
+            align-items: center;
+            gap: .65rem;
+            padding: .6rem 1.25rem;
+            color: #9ca3af;
+            text-decoration: none;
+            font-size: .85rem;
+            font-weight: 500;
+            border-left: 3px solid transparent;
+            transition: all .15s;
+        }
+        .sidebar-nav a:hover { color: #fff; background: rgba(255,255,255,.05); }
+        .sidebar-nav a.active {
+            color: #fff;
+            background: rgba(26,86,219,.2);
+            border-left-color: var(--primary);
+        }
+        .sidebar-nav a i { width: 16px; text-align: center; }
+        .sidebar-section {
+            padding: .25rem 1.25rem;
+            font-size: .65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #4b5563;
+            margin-top: .5rem;
+        }
+
+        /* ── Main content ────────────────────────────────────── */
+        .main-content {
+            margin-left: var(--sidebar-w);
+            flex: 1;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .topbar {
+            background: #fff;
+            border-bottom: 1px solid var(--neutral-200);
+            padding: .875rem 1.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        .topbar-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--neutral-900);
+            margin: 0;
+        }
+        .page-body { padding: 1.75rem; flex: 1; }
+
+        /* ── Cards ───────────────────────────────────────────── */
+        .card {
+            border: 1px solid var(--neutral-200);
+            border-radius: 10px;
+            background: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,.05);
+        }
+        .card-header {
+            background: transparent;
+            border-bottom: 1px solid var(--neutral-200);
+            padding: 1rem 1.25rem;
+            font-weight: 600;
+            font-size: .9rem;
+        }
+
+        /* ── Stat cards ──────────────────────────────────────── */
+        .stat-card {
+            background: #fff;
+            border: 1px solid var(--neutral-200);
+            border-radius: 10px;
+            padding: 1.25rem;
+        }
+        .stat-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+        .stat-label { font-size: .8rem; color: #6b7280; margin-top: .3rem; font-weight: 500; }
+
+        /* ── Status badges ───────────────────────────────────── */
+        .badge-ok {
+            background: #d1fae5; color: var(--success);
+            border: 1px solid #a7f3d0;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600; font-size: .75rem;
+            padding: .2rem .6rem; border-radius: 6px;
+        }
+        .badge-ko {
+            background: #fee2e2; color: var(--danger);
+            border: 1px solid #fca5a5;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600; font-size: .75rem;
+            padding: .2rem .6rem; border-radius: 6px;
+        }
+        .badge-pending {
+            background: #fef3c7; color: var(--warning);
+            border: 1px solid #fde68a;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600; font-size: .75rem;
+            padding: .2rem .6rem; border-radius: 6px;
+        }
+
+        /* ── Table ───────────────────────────────────────────── */
+        .table thead th {
+            font-size: .75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            color: #6b7280;
+            border-bottom: 2px solid var(--neutral-200);
+            background: var(--neutral-50);
+        }
+        .table tbody td { vertical-align: middle; font-size: .875rem; }
+        .table tbody tr:hover { background: var(--neutral-50); }
+
+        /* ── Expression check rows ───────────────────────────── */
+        .expr-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: .875rem;
+            border-radius: 8px;
+            border: 1px solid var(--neutral-200);
+            margin-bottom: .6rem;
+            transition: box-shadow .15s;
+        }
+        .expr-row:hover { box-shadow: 0 2px 8px rgba(0,0,0,.07); }
+        .expr-row.found { border-color: #a7f3d0; background: #f0fdf4; }
+        .expr-row.missing { border-color: #fca5a5; background: #fff5f5; }
+
+        .expr-icon {
+            width: 32px; height: 32px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            font-size: 1rem;
+        }
+        .expr-icon.found { background: #d1fae5; color: var(--success); }
+        .expr-icon.missing { background: #fee2e2; color: var(--danger); }
+
+        .expr-text { font-family: 'JetBrains Mono', monospace; font-size: .82rem; font-weight: 600; }
+        .expr-desc { font-size: .78rem; color: #6b7280; margin-top: 2px; }
+        .expr-ts {
+            margin-left: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .78rem;
+            color: var(--primary);
+            white-space: nowrap;
+            align-self: center;
+        }
+
+        /* ── Transcript ──────────────────────────────────────── */
+        .transcript-box {
+            background: var(--neutral-50);
+            border: 1px solid var(--neutral-200);
+            border-radius: 8px;
+            padding: 1.25rem;
+            font-size: .88rem;
+            line-height: 1.8;
+            max-height: 380px;
+            overflow-y: auto;
+        }
+        .transcript-box mark {
+            background: #fef9c3;
+            border-radius: 3px;
+            padding: 0 2px;
+        }
+
+        /* ── Progress bar ────────────────────────────────────── */
+        .progress-thin {
+            height: 5px;
+            border-radius: 3px;
+            background: var(--neutral-200);
+            overflow: hidden;
+            margin-top: .4rem;
+        }
+        .progress-fill { height: 100%; border-radius: 3px; transition: width .3s; }
+
+        /* ── Alerts ──────────────────────────────────────────── */
+        .alert { border-radius: 8px; font-size: .875rem; }
+    </style>
+
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
+<aside class="sidebar">
+    <div class="sidebar-brand">
+        <div class="sidebar-logo"><i class="bi bi-shield-check"></i></div>
+        <h1>CallGuard Pro</h1>
+        <small>Validation automatique</small>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="sidebar-section">Navigation</div>
+        <a href="{{ url_for('dashboard.index') }}"
+           class="{{ 'active' if request.endpoint == 'dashboard.index' else '' }}">
+            <i class="bi bi-grid-1x2"></i> Tableau de bord
+        </a>
+        <a href="{{ url_for('sales.sales_list') }}"
+           class="{{ 'active' if request.endpoint in ['sales.sales_list','sales.sale_detail','sales.create_sale'] else '' }}">
+            <i class="bi bi-briefcase-fill"></i> Ventes &amp; Appels
+        </a>
+        <a href="{{ url_for('calls.calls_list') }}"
+           class="{{ 'active' if request.endpoint == 'calls.calls_list' else '' }}">
+            <i class="bi bi-cloud-upload"></i> Importer un appel
+        </a>
+        <a href="{{ url_for('quick_check.quick_check_page') }}"
+           class="{{ 'active' if request.endpoint == 'quick_check.quick_check_page' else '' }}"
+           style="background:linear-gradient(90deg,rgba(234,179,8,.12),transparent);border-left-color:#eab308!important">
+            <i class="bi bi-lightning-charge-fill" style="color:#eab308"></i>
+            <span style="color:#fbbf24;font-weight:600">Vérification rapide</span>
+        </a>
+        <a href="{{ url_for('api.manage_expressions') }}"
+           class="{{ 'active' if request.endpoint == 'api.manage_expressions' else '' }}">
+            <i class="bi bi-list-check"></i> Expressions requises
+        </a>
+
+        <div class="sidebar-section" style="margin-top:1rem">Aide</div>
+        <a href="#" onclick="alert('Documentation à venir')">
+            <i class="bi bi-question-circle"></i> Documentation
+        </a>
+    </nav>
+
+    <div style="padding:1rem 1.25rem; border-top:1px solid rgba(255,255,255,.08)">
+        <div style="font-size:.7rem; color:#4b5563;">Version 1.0.0 — Démo</div>
+    </div>
+</aside>
+
+<!-- ── Main ─────────────────────────────────────────────────────────────── -->
+<div class="main-content">
+    <div class="topbar">
+        <h2 class="topbar-title">{% block page_title %}{% endblock %}</h2>
+        <div style="font-size:.8rem; color:#6b7280">
+            <i class="bi bi-circle-fill text-success" style="font-size:.5rem"></i>
+            Système opérationnel
+        </div>
+    </div>
+
+    <div class="page-body">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show mb-3" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Importer un appel{% endblock %}
+{% block page_title %}Importer un appel{% endblock %}
+
+{% block content %}
+
+<div class="row g-4">
+
+    <!-- ── Left column: Upload + Demo ──────────────────────────────────── -->
+    <div class="col-lg-6">
+
+        <!-- Local file upload -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-upload me-2 text-primary"></i>
+                Uploader un fichier local
+            </div>
+            <div class="card-body p-4">
+                <p class="text-muted" style="font-size:.85rem">
+                    Idéal pour les tests. Sélectionnez un fichier audio nommé selon la convention :
+                    <code>VENTE123_0612345678.mp3</code>
+                </p>
+                <form method="POST" action="{{ url_for('calls.upload_call') }}" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">Fichier audio</label>
+                        <input type="file" class="form-control form-control-sm"
+                               name="audio_file" accept=".mp3,.wav,.m4a,.ogg" required />
+                        <div class="form-text">Formats acceptés : MP3, WAV, M4A, OGG</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">Nom du conseiller</label>
+                        <input type="text" class="form-control form-control-sm"
+                               name="agent_name" placeholder="ex: Marie Dupont" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-upload me-1"></i> Uploader & transcrire
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Demo mode -->
+        <div class="card" style="border-color:#fde68a;background:#fffbeb">
+            <div class="card-header" style="background:transparent;border-color:#fde68a">
+                <i class="bi bi-stars me-2" style="color:#d97706"></i>
+                <span style="color:#92400e">Mode démo (sans fichier réel)</span>
+            </div>
+            <div class="card-body p-4">
+                <p style="font-size:.85rem;color:#78350f">
+                    Crée un appel fictif avec une transcription pré-remplie contenant toutes
+                    les expressions requises. Parfait pour tester l'interface.
+                </p>
+                <form method="POST" action="{{ url_for('calls.create_demo_call') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">Nom du conseiller (demo)</label>
+                        <input type="text" class="form-control form-control-sm"
+                               name="agent_name" value="Marie Dupont" />
+                    </div>
+                    <button type="submit" class="btn btn-sm w-100"
+                            style="background:#d97706;color:#fff;border:none">
+                        <i class="bi bi-magic me-1"></i> Créer un appel démo
+                    </button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ── Right column: S3 import ─────────────────────────────────────── -->
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-cloud-download me-2 text-primary"></i>
+                Importer depuis Amazon S3
+            </div>
+            <div class="card-body p-4">
+                <p class="text-muted" style="font-size:.85rem">
+                    Entrez la clé S3 du fichier à importer (chemin relatif dans votre bucket).
+                    Assurez-vous d'avoir configuré vos variables d'environnement AWS.
+                </p>
+
+                <form method="POST" action="{{ url_for('calls.import_from_s3') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">Clé S3 (nom du fichier)</label>
+                        <input type="text" class="form-control form-control-sm"
+                               name="s3_key"
+                               placeholder="ex: recordings/VENTE123_0612345678.mp3" />
+                        <div class="form-text">Format attendu : <code>VENTEXX_0612345678.mp3</code></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">Nom du conseiller</label>
+                        <input type="text" class="form-control form-control-sm"
+                               name="agent_name" placeholder="ex: Jean Martin" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-cloud-arrow-down me-1"></i> Télécharger & transcrire
+                    </button>
+                </form>
+
+                {% if recordings %}
+                <hr class="my-4" />
+                <h6 style="font-size:.85rem;font-weight:600">Fichiers disponibles dans S3</h6>
+                <div style="max-height:280px;overflow-y:auto">
+                    {% for rec in recordings %}
+                    <div class="d-flex align-items-center justify-content-between py-2"
+                         style="border-bottom:1px solid var(--neutral-200);font-size:.8rem">
+                        <div>
+                            <i class="bi bi-file-earmark-music me-1 text-muted"></i>
+                            <span style="font-family:'JetBrains Mono',monospace">{{ rec.key }}</span>
+                        </div>
+                        <form method="POST" action="{{ url_for('calls.import_from_s3') }}" class="ms-2">
+                            <input type="hidden" name="s3_key" value="{{ rec.key }}" />
+                            <button type="submit" class="btn btn-outline-primary btn-sm" style="font-size:.72rem;padding:.2rem .5rem">
+                                Importer
+                            </button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="alert alert-light mt-3" style="font-size:.82rem">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Aucun fichier S3 listé. Vérifiez vos identifiants AWS dans les variables d'environnement.
+                </div>
+                {% endif %}
+
+            </div>
+        </div>
+
+        <!-- AWS Config reminder -->
+        <div class="card mt-3" style="border-color:#bfdbfe;background:#eff6ff">
+            <div class="card-body p-3" style="font-size:.8rem;color:#1e40af">
+                <strong><i class="bi bi-info-circle me-1"></i> Configuration AWS requise</strong>
+                <p class="mt-2 mb-0">Définissez ces variables d'environnement avant de lancer l'application :</p>
+                <code style="display:block;margin-top:.5rem;font-size:.75rem;background:rgba(0,0,0,.06);padding:.5rem;border-radius:5px">
+                    AWS_ACCESS_KEY_ID=AKIA...<br>
+                    AWS_SECRET_ACCESS_KEY=...<br>
+                    AWS_REGION=eu-west-1<br>
+                    S3_BUCKET_NAME=mon-bucket
+                </code>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

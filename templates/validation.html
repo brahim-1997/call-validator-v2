@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Validation — {{ call.sale_id }}{% endblock %}
+{% block page_title %}
+    Validation : {{ call.sale_id }}
+    {% if call.status == 'OK' %}
+        <span class="badge-ok ms-2">✓ OK</span>
+    {% elif call.status == 'KO' %}
+        <span class="badge-ko ms-2">✗ KO</span>
+    {% else %}
+        <span class="badge-pending ms-2">⏳ EN ATTENTE</span>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Back link + actions ─────────────────────────────────────────────── -->
+<div class="d-flex align-items-center gap-2 mb-4">
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Tableau de bord
+    </a>
+    <button class="btn btn-outline-primary btn-sm" id="btnRevalidate"
+            onclick="revalidate({{ call.id }})">
+        <i class="bi bi-arrow-clockwise me-1"></i> Re-valider
+    </button>
+</div>
+
+<!-- ── Call meta info ─────────────────────────────────────────────────── -->
+<div class="card mb-4">
+    <div class="card-body p-4">
+        <div class="row g-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-label">ID VENTE</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:700;font-size:1.1rem;margin-top:.25rem">
+                    {{ call.sale_id }}
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-label">TÉLÉPHONE CLIENT</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:600;font-size:1rem;margin-top:.25rem">
+                    {{ call.client_phone }}
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-label">CONSEILLER</div>
+                <div style="font-weight:600;font-size:1rem;margin-top:.25rem">{{ call.agent_name }}</div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-label">DURÉE DE L'APPEL</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:600;font-size:1rem;margin-top:.25rem">
+                    {{ call.duration_fmt }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+
+    <!-- ── Left: Expression Results ─────────────────────────────────── -->
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-list-check me-2 text-primary"></i>Expressions requises</span>
+                <span style="font-size:.78rem">
+                    <span style="color:#057a55;font-weight:600">{{ found_count }} trouvées</span>
+                    &nbsp;/&nbsp;
+                    <span style="color:#c81e1e;font-weight:600">{{ missing_count }} manquantes</span>
+                </span>
+            </div>
+            <div class="card-body p-3">
+
+                <!-- Progress summary -->
+                {% set total_expr = found_count + missing_count %}
+                {% if total_expr > 0 %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between" style="font-size:.78rem;font-weight:600">
+                        <span>Couverture</span>
+                        <span>{{ ((found_count / total_expr) * 100)|round|int }}%</span>
+                    </div>
+                    <div class="progress-thin" style="height:8px;margin-top:.4rem">
+                        <div class="progress-fill"
+                             style="width:{{ ((found_count / total_expr) * 100)|round }}%;
+                                    background:{{ '#057a55' if found_count == total_expr else '#c81e1e' }}">
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Expression list -->
+                {% for result in expression_results %}
+                <div class="expr-row {{ 'found' if result.found else 'missing' }}">
+                    <div class="expr-icon {{ 'found' if result.found else 'missing' }}">
+                        {% if result.found %}
+                        <i class="bi bi-check-lg"></i>
+                        {% else %}
+                        <i class="bi bi-x-lg"></i>
+                        {% endif %}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                        <div class="expr-text">{{ result.expression }}</div>
+                        {% if result.description %}
+                        <div class="expr-desc">{{ result.description }}</div>
+                        {% endif %}
+                        {% if result.found and result.context_snippet %}
+                        <div class="mt-1 p-1 rounded" style="background:rgba(0,0,0,.04);font-size:.74rem;color:#374151;font-style:italic">
+                            "{{ result.context_snippet }}"
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if result.found and result.timestamp_sec is not none %}
+                    <div class="expr-ts">
+                        <i class="bi bi-clock me-1"></i>
+                        {% set mins = (result.timestamp_sec // 60)|int %}
+                        {% set secs = (result.timestamp_sec % 60)|int %}
+                        {{ "%02d:%02d"|format(mins, secs) }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+
+                {% if not expression_results %}
+                <div class="text-center py-4" style="color:#9ca3af;font-size:.85rem">
+                    Aucune expression à vérifier.<br>
+                    <a href="{{ url_for('api.manage_expressions') }}">Ajouter des expressions</a>
+                </div>
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Right: Transcript ─────────────────────────────────────────── -->
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-file-text me-2 text-primary"></i>
+                Transcription complète
+            </div>
+            <div class="card-body p-3">
+                {% if transcript %}
+                <div class="d-flex gap-2 mb-3">
+                    <span style="font-size:.78rem;color:#6b7280;background:#f3f4f6;padding:.25rem .6rem;border-radius:5px">
+                        <i class="bi bi-translate me-1"></i>Langue : {{ transcript.language|upper }}
+                    </span>
+                    <span style="font-size:.78rem;color:#6b7280;background:#f3f4f6;padding:.25rem .6rem;border-radius:5px">
+                        <i class="bi bi-file-word me-1"></i>{{ transcript.full_text.split()|length }} mots
+                    </span>
+                </div>
+                <div class="transcript-box" id="transcriptBox">
+                    {{ transcript.full_text }}
+                </div>
+
+                <!-- Expression search highlight control -->
+                <div class="mt-3">
+                    <label class="form-label" style="font-size:.8rem;font-weight:600">Rechercher dans la transcription</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="searchInput"
+                               placeholder="Tapez une expression à surligner…" />
+                        <button class="btn btn-outline-primary" onclick="highlightText()">Surligner</button>
+                        <button class="btn btn-outline-secondary" onclick="clearHighlight()">Effacer</button>
+                    </div>
+                </div>
+
+                {% else %}
+                <div class="text-center py-5" style="color:#9ca3af">
+                    <i class="bi bi-file-earmark-x" style="font-size:2.5rem"></i>
+                    <p class="mt-2 mb-0" style="font-size:.875rem">Aucune transcription disponible.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── Text highlight in transcript ──────────────────────────────────────────
+const originalText = document.getElementById('transcriptBox')?.innerText ?? '';
+
+function highlightText() {
+    const query = document.getElementById('searchInput').value.trim().toLowerCase();
+    const box   = document.getElementById('transcriptBox');
+    if (!query || !box) return;
+
+    const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex   = new RegExp(`(${escaped})`, 'gi');
+    box.innerHTML = originalText.replace(regex, '<mark>$1</mark>');
+}
+
+function clearHighlight() {
+    const box = document.getElementById('transcriptBox');
+    if (box) box.innerText = originalText;
+    document.getElementById('searchInput').value = '';
+}
+
+// ── Re-validate via API ───────────────────────────────────────────────────
+async function revalidate(callId) {
+    const btn = document.getElementById('btnRevalidate');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> En cours…';
+
+    try {
+        const res  = await fetch(`/api/calls/${callId}/revalidate`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            alert(`Re-validation terminée. Statut : ${data.status}`);
+            window.location.reload();
+        } else {
+            alert('Erreur : ' + (data.error || 'inconnue'));
+        }
+    } catch (e) {
+        alert('Erreur réseau. Veuillez réessayer.');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Re-valider';
+    }
+}
+</script>
+{% endblock %}

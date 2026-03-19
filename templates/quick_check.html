@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block title %}Verification rapide{% endblock %}
+{% block page_title %}Verification rapide{% endblock %}
+
+{% block extra_head %}
+<style>
+.drop-zone {
+    border: 2px dashed #d1d5db;
+    border-radius: 14px;
+    padding: 3rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    background: #fafafa;
+    position: relative;
+}
+.drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: #eff6ff; }
+.drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.drop-zone-icon { font-size: 3rem; color: #9ca3af; transition: color .2s, transform .2s; }
+.drop-zone:hover .drop-zone-icon, .drop-zone.dragover .drop-zone-icon { color: var(--primary); transform: scale(1.1); }
+.file-name-badge { display:inline-flex;align-items:center;gap:.4rem;background:#dbeafe;color:#1e40af;padding:.3rem .8rem;border-radius:20px;font-size:.82rem;font-weight:600;margin-top:.75rem; }
+#btnAnalyze { background:var(--primary);border:none;color:#fff;font-weight:600;font-size:1rem;padding:.75rem 2rem;border-radius:10px;width:100%;transition:all .2s; }
+#btnAnalyze:disabled { opacity:.7;cursor:not-allowed; }
+#btnAnalyze:not(:disabled):hover { background:var(--primary-dark);transform:translateY(-1px);box-shadow:0 4px 14px rgba(26,86,219,.35); }
+#resultPanel { display:none; }
+#resultPanel.visible { display:block;animation:slideIn .35s ease; }
+@keyframes slideIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+.verdict-banner { border-radius:14px;padding:2rem;text-align:center;margin-bottom:1.5rem; }
+.verdict-banner.ok  { background:#ecfdf5;border:2px solid #6ee7b7; }
+.verdict-banner.ko  { background:#fff1f2;border:2px solid #fda4af; }
+.verdict-icon { font-size:3.5rem;line-height:1; }
+.verdict-label { font-size:2.5rem;font-weight:800;letter-spacing:-1px;font-family:'JetBrains Mono',monospace;margin-top:.4rem; }
+.verdict-banner.ok .verdict-label { color:#065f46; }
+.verdict-banner.ko .verdict-label { color:#9f1239; }
+.verdict-sub { font-size:.875rem;color:#6b7280;margin-top:.3rem; }
+.processing-overlay { position:absolute;inset:0;background:rgba(255,255,255,.85);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;font-size:.875rem;font-weight:600;color:var(--primary);z-index:10; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  <!-- LEFT: Upload form -->
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header" style="background:linear-gradient(135deg,#1a56db,#1240a8);color:#fff;border:none;border-radius:10px 10px 0 0">
+        <i class="bi bi-lightning-charge-fill me-2"></i>Analyser un enregistrement vocal
+      </div>
+      <div class="card-body p-4">
+        <p style="font-size:.85rem;color:#6b7280;margin-bottom:1.25rem">
+          Deposez n'importe quel fichier audio. L'application transcrit et verifie toutes les expressions obligatoires en quelques secondes.
+        </p>
+
+        <div class="drop-zone mb-3" id="dropZone">
+          <input type="file" id="audioFileInput" accept=".mp3,.wav,.m4a,.ogg,.webm" />
+          <div class="drop-zone-icon"><i class="bi bi-mic-fill"></i></div>
+          <div style="font-weight:600;margin-top:.75rem;font-size:.95rem">Cliquez ou deposez votre fichier audio</div>
+          <div style="font-size:.78rem;color:#9ca3af;margin-top:.3rem">MP3, WAV, M4A, OGG</div>
+          <div id="fileNameBadge" style="display:none" class="file-name-badge">
+            <i class="bi bi-file-earmark-music"></i><span id="fileNameText"></span>
+          </div>
+          <div class="processing-overlay" id="processingOverlay" style="display:none">
+            <div class="spinner-border text-primary" style="width:2.5rem;height:2.5rem"></div>
+            <div>Transcription en cours...</div>
+            <div style="font-size:.75rem;color:#9ca3af">Peut prendre 1-2 minutes</div>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label fw-semibold" style="font-size:.8rem">ID Vente</label>
+            <input type="text" class="form-control form-control-sm" id="saleId" placeholder="ex: VENTE042" />
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-semibold" style="font-size:.8rem">Tel. client</label>
+            <input type="text" class="form-control form-control-sm" id="clientPhone" placeholder="0612345678" />
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold" style="font-size:.8rem">Nom du conseiller</label>
+            <input type="text" class="form-control form-control-sm" id="agentName" placeholder="ex: Marie Dupont" />
+          </div>
+        </div>
+
+        <button id="btnAnalyze" disabled onclick="runAnalysis()">
+          <i class="bi bi-play-circle-fill me-2"></i>Lancer l'analyse
+        </button>
+      </div>
+    </div>
+
+    <!-- Expressions preview -->
+    <div class="card mt-3">
+      <div class="card-header" style="font-size:.85rem">
+        <i class="bi bi-list-check me-2 text-primary"></i>Expressions verifiees ({{ expressions|length }})
+      </div>
+      <div class="card-body p-3">
+        {% for expr in expressions %}
+        <div style="display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid #f3f4f6;font-size:.8rem">
+          <i class="bi bi-circle" style="color:#d1d5db;font-size:.7rem"></i>
+          <code style="background:#f3f4f6;padding:.15rem .4rem;border-radius:4px">{{ expr.expression }}</code>
+        </div>
+        {% endfor %}
+        {% if not expressions %}
+        <p style="font-size:.82rem;color:#9ca3af">Aucune expression. <a href="{{ url_for('api.manage_expressions') }}">En ajouter</a></p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Result panel -->
+  <div class="col-lg-7">
+    <div id="emptyState" class="card" style="min-height:300px">
+      <div class="card-body d-flex flex-column align-items-center justify-content-center" style="color:#9ca3af;text-align:center;padding:3rem">
+        <i class="bi bi-waveform" style="font-size:4rem;opacity:.3"></i>
+        <h5 style="margin-top:1rem;font-size:1rem;color:#6b7280">Aucune analyse en cours</h5>
+        <p style="font-size:.85rem;max-width:280px">Selectionnez un fichier audio a gauche et cliquez sur <strong>Lancer l'analyse</strong>.</p>
+      </div>
+    </div>
+
+    <div id="resultPanel">
+      <!-- Verdict -->
+      <div class="verdict-banner" id="verdictBanner">
+        <div class="verdict-icon" id="verdictIcon"></div>
+        <div class="verdict-label" id="verdictLabel"></div>
+        <div class="verdict-sub" id="verdictSub"></div>
+      </div>
+
+      <!-- Meta -->
+      <div class="card mb-3">
+        <div class="card-body p-3">
+          <div class="row g-3 text-center">
+            <div class="col-3">
+              <div style="font-size:.7rem;color:#6b7280;font-weight:600;text-transform:uppercase">Vente</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-weight:700;font-size:.95rem" id="metaSaleId">-</div>
+            </div>
+            <div class="col-3">
+              <div style="font-size:.7rem;color:#6b7280;font-weight:600;text-transform:uppercase">Conseiller</div>
+              <div style="font-weight:600;font-size:.88rem" id="metaAgent">-</div>
+            </div>
+            <div class="col-3">
+              <div style="font-size:.7rem;color:#6b7280;font-weight:600;text-transform:uppercase">Duree</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-weight:600;font-size:.95rem" id="metaDuration">-</div>
+            </div>
+            <div class="col-3">
+              <div style="font-size:.7rem;color:#6b7280;font-weight:600;text-transform:uppercase">Langue</div>
+              <div style="font-weight:600;font-size:.88rem" id="metaLang">-</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Expression results -->
+      <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between">
+          <span><i class="bi bi-list-check me-2 text-primary"></i>Resultats des expressions</span>
+          <span id="exprScore" style="font-size:.8rem;font-weight:600"></span>
+        </div>
+        <div class="card-body p-3" id="exprResultsBody"></div>
+      </div>
+
+      <!-- Transcript -->
+      <div class="card mb-3">
+        <div class="card-header"><i class="bi bi-file-text me-2 text-primary"></i>Transcription</div>
+        <div class="card-body p-3">
+          <div class="transcript-box" id="transcriptBox" style="max-height:220px"></div>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="d-flex gap-2">
+        <button class="btn btn-success flex-fill" onclick="saveResult()">
+          <i class="bi bi-floppy me-1"></i>Sauvegarder au tableau de bord
+        </button>
+        <button class="btn btn-outline-secondary" onclick="resetForm()">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Nouvelle analyse
+        </button>
+      </div>
+
+      <div id="demoAlert" class="alert mt-3" style="display:none;font-size:.8rem;background:#fffbeb;border-color:#fde68a;color:#92400e">
+        <i class="bi bi-stars me-1"></i><strong>Mode demo</strong> - Whisper non installe. Installer avec : <code>pip install openai-whisper</code>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let lastResult = null;
+
+const dropZone   = document.getElementById('dropZone');
+const fileInput  = document.getElementById('audioFileInput');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) { fileInput.files = e.dataTransfer.files; onFileSelected(e.dataTransfer.files[0]); }
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) onFileSelected(fileInput.files[0]); });
+
+function onFileSelected(file) {
+  document.getElementById('fileNameBadge').style.display = 'inline-flex';
+  document.getElementById('fileNameText').textContent = file.name;
+  document.getElementById('btnAnalyze').disabled = false;
+  const m = file.name.match(/^([A-Z]+\d+)_(\d{10})/i);
+  if (m) {
+    if (!document.getElementById('saleId').value) document.getElementById('saleId').value = m[1].toUpperCase();
+    if (!document.getElementById('clientPhone').value) document.getElementById('clientPhone').value = m[2];
+  }
+}
+
+async function runAnalysis() {
+  const file = fileInput.files[0];
+  if (!file) return;
+  document.getElementById('processingOverlay').style.display = 'flex';
+  document.getElementById('btnAnalyze').disabled = true;
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('resultPanel').classList.remove('visible');
+
+  const fd = new FormData();
+  fd.append('audio_file', file);
+  fd.append('sale_id',    document.getElementById('saleId').value || '');
+  fd.append('agent_name', document.getElementById('agentName').value || '');
+
+  try {
+    const resp = await fetch('/quick-check/analyze', { method:'POST', body:fd });
+    const data = await resp.json();
+    document.getElementById('processingOverlay').style.display = 'none';
+    if (data.error) { alert('Erreur : ' + data.error); document.getElementById('emptyState').style.display='block'; document.getElementById('btnAnalyze').disabled=false; return; }
+    lastResult = data;
+    renderResult(data);
+  } catch(err) {
+    document.getElementById('processingOverlay').style.display = 'none';
+    document.getElementById('btnAnalyze').disabled = false;
+    alert('Erreur reseau : ' + err.message);
+  }
+}
+
+function renderResult(data) {
+  const isOK = data.status === 'OK';
+  const banner = document.getElementById('verdictBanner');
+  banner.className = 'verdict-banner ' + (isOK ? 'ok' : 'ko');
+  document.getElementById('verdictIcon').textContent  = isOK ? '✅' : '❌';
+  document.getElementById('verdictLabel').textContent = isOK ? 'VENTE VALIDEE - OK' : 'VENTE REFUSEE - KO';
+  document.getElementById('verdictSub').textContent   = isOK
+    ? 'Toutes les ' + data.found_count + ' expressions ont ete detectees.'
+    : data.missing_count + ' expression(s) manquante(s) sur ' + (data.found_count + data.missing_count) + '.';
+
+  document.getElementById('metaSaleId').textContent   = data.sale_id;
+  document.getElementById('metaAgent').textContent    = data.agent_name;
+  document.getElementById('metaDuration').textContent = data.duration;
+  document.getElementById('metaLang').textContent     = (data.language || 'fr').toUpperCase();
+  document.getElementById('exprScore').innerHTML =
+    '<span style="color:#057a55">' + data.found_count + ' trouv.</span>&nbsp;&nbsp;<span style="color:#c81e1e">' + data.missing_count + ' manq.</span>';
+
+  const body = document.getElementById('exprResultsBody');
+  body.innerHTML = '';
+  for (const r of data.expression_results) {
+    const cls  = r.found ? 'found' : 'missing';
+    const icon = r.found ? '<i class="bi bi-check-lg"></i>' : '<i class="bi bi-x-lg"></i>';
+    const ts   = r.timestamp ? '<span style="margin-left:auto;font-family:monospace;font-size:.78rem;color:var(--primary);padding-left:.5rem"><i class="bi bi-clock me-1"></i>' + r.timestamp + '</span>' : '';
+    const ctx  = (r.found && r.context) ? '<div style="margin-top:.3rem;background:rgba(0,0,0,.04);padding:.25rem .5rem;border-radius:4px;font-size:.74rem;font-style:italic">"' + esc(r.context) + '"</div>' : '';
+    body.innerHTML += '<div class="expr-row ' + cls + '">'
+      + '<div class="expr-icon ' + cls + '">' + icon + '</div>'
+      + '<div style="flex:1;min-width:0"><div class="expr-text">' + esc(r.expression) + '</div>'
+      + (r.description ? '<div class="expr-desc">' + esc(r.description) + '</div>' : '')
+      + ctx + '</div>' + ts + '</div>';
+  }
+
+  let text = esc(data.transcript || '(aucune transcription)');
+  for (const r of data.expression_results) {
+    if (r.found) { text = text.replace(new RegExp(escRe(esc(r.expression)),'gi'), m => '<mark>' + m + '</mark>'); }
+  }
+  document.getElementById('transcriptBox').innerHTML = text;
+  document.getElementById('demoAlert').style.display = data.demo_mode ? 'block' : 'none';
+  document.getElementById('resultPanel').classList.add('visible');
+}
+
+async function saveResult() {
+  if (!lastResult) return;
+  const payload = { ...lastResult, client_phone: document.getElementById('clientPhone').value || '0000000000', duration_seconds: parseDur(lastResult.duration) };
+  try {
+    const resp = await fetch('/quick-check/save', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const data = await resp.json();
+    if (data.success) { if (confirm('Sauvegarde ! Voir le rapport complet ?')) window.location.href = '/validation/' + data.call_id; }
+    else alert('Erreur : ' + (data.error || '?'));
+  } catch(err) { alert('Erreur : ' + err.message); }
+}
+
+function resetForm() {
+  fileInput.value = '';
+  document.getElementById('fileNameBadge').style.display = 'none';
+  document.getElementById('btnAnalyze').disabled = true;
+  document.getElementById('resultPanel').classList.remove('visible');
+  document.getElementById('emptyState').style.display = 'block';
+  lastResult = null;
+}
+
+function esc(s)   { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function parseDur(fmt) { if (!fmt) return 0; const p=fmt.split(':'); return parseInt(p[0]||0)*60+parseInt(p[1]||0); }
+</script>
+{% endblock %}

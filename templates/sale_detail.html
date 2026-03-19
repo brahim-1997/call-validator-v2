@@ -1,0 +1,444 @@
+{% extends "base.html" %}
+{% block title %}{{ sale.client_name }}{% endblock %}
+{% block page_title %}
+    <i class="bi bi-briefcase me-2"></i>{{ sale.client_name }}
+    {% if sale.status == 'OK' %}
+        <span class="badge-ok ms-2">✓ OK</span>
+    {% elif sale.status == 'KO' %}
+        <span class="badge-ko ms-2">✗ KO</span>
+    {% else %}
+        <span class="badge-pending ms-2">⏳ EN ATTENTE</span>
+    {% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+/* ── Call card ───────────────────────────────── */
+.call-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fff;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    transition: box-shadow .2s;
+}
+.call-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.1); }
+.call-card-header {
+    background: linear-gradient(90deg, #1a56db 0%, #2563eb 100%);
+    color: #fff;
+    padding: .875rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.call-number {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -.3px;
+}
+.call-meta { font-size: .78rem; opacity: .85; }
+
+/* ── Audio player custom ─────────────────────── */
+.audio-wrapper {
+    padding: 1rem 1.25rem;
+    background: #f8fafc;
+    border-bottom: 1px solid #e5e7eb;
+}
+audio {
+    width: 100%;
+    height: 40px;
+    border-radius: 8px;
+    outline: none;
+}
+audio::-webkit-media-controls-panel { background: #eff6ff; }
+
+/* ── Transcript panel ────────────────────────── */
+.transcript-panel {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #e5e7eb;
+}
+.transcript-panel h6 {
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: #6b7280;
+    margin-bottom: .6rem;
+}
+.transcript-text {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: .875rem;
+    font-size: .85rem;
+    line-height: 1.75;
+    max-height: 220px;
+    overflow-y: auto;
+}
+.transcript-text mark { background: #fef9c3; border-radius: 2px; }
+
+/* ── Expression rows ─────────────────────────── */
+.expr-panel { padding: 1rem 1.25rem; }
+.expr-panel h6 {
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: #6b7280;
+    margin-bottom: .6rem;
+}
+
+/* ── Global verdict box ──────────────────────── */
+.verdict-box {
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    margin-bottom: 1.5rem;
+}
+.verdict-box.ok  { background: #ecfdf5; border: 2px solid #6ee7b7; }
+.verdict-box.ko  { background: #fff1f2; border: 2px solid #fda4af; }
+.verdict-box.pending { background: #fffbeb; border: 2px solid #fde68a; }
+.verdict-box .v-icon { font-size: 2.5rem; }
+.verdict-box .v-label { font-size: 1.5rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; margin-top: .3rem; }
+.verdict-box.ok  .v-label { color: #065f46; }
+.verdict-box.ko  .v-label { color: #9f1239; }
+.verdict-box.pending .v-label { color: #92400e; }
+
+/* ── Collapsible transcript ──────────────────── */
+.collapse-btn {
+    background: none; border: none;
+    font-size: .78rem; color: var(--primary);
+    padding: 0; cursor: pointer; font-weight: 600;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Back + actions ─────────────────────────────────────────────────── -->
+<div class="d-flex align-items-center gap-2 mb-4 flex-wrap">
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Tableau de bord
+    </a>
+    <a href="{{ url_for('sales.sales_list') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-briefcase me-1"></i> Toutes les ventes
+    </a>
+    <form method="POST" action="{{ url_for('sales.delete_sale', sale_id=sale.id) }}"
+          onsubmit="return confirm('Supprimer cette vente et tous ses appels ?')" class="ms-auto">
+        <button type="submit" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-trash me-1"></i> Supprimer la vente
+        </button>
+    </form>
+</div>
+
+<div class="row g-4">
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         LEFT COLUMN — Calls (recordings + transcripts)
+    ════════════════════════════════════════════════════════════════ -->
+    <div class="col-xl-7">
+
+        <!-- Sale info band -->
+        <div class="card mb-3">
+            <div class="card-body p-3">
+                <div class="row g-3">
+                    <div class="col-sm-4">
+                        <div style="font-size:.7rem;color:#6b7280;font-weight:700;text-transform:uppercase">Client</div>
+                        <div style="font-weight:700;font-size:1rem;margin-top:.2rem">{{ sale.client_name }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:.7rem;color:#6b7280;font-weight:700;text-transform:uppercase">Conseiller</div>
+                        <div style="font-weight:600;margin-top:.2rem">{{ sale.agent_name }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:.7rem;color:#6b7280;font-weight:700;text-transform:uppercase">Nombre d'appels</div>
+                        <div style="font-weight:700;font-size:1rem;margin-top:.2rem;color:#1a56db">
+                            {{ calls|length }} appel{{ 's' if calls|length != 1 }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Each call card ─────────────────────────────────────── -->
+        {% for call in calls %}
+        <div class="call-card">
+
+            <!-- Header -->
+            <div class="call-card-header">
+                <div>
+                    <div class="call-number">
+                        <i class="bi bi-telephone-fill me-2"></i>Appel {{ call.call_order }}
+                    </div>
+                    <div class="call-meta">
+                        {% if call.phone_number %}
+                            <i class="bi bi-hash"></i> {{ call.phone_number }} &nbsp;·&nbsp;
+                        {% endif %}
+                        <i class="bi bi-clock"></i> {{ call.duration_fmt }}
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    {% if call.found_count is defined %}
+                        {% set total_e = call.found_count + call.missing_count %}
+                        {% if total_e > 0 %}
+                        <span style="background:rgba(255,255,255,.2);padding:.2rem .6rem;border-radius:8px;font-size:.78rem;font-weight:600">
+                            {{ call.found_count }}/{{ total_e }} expr.
+                        </span>
+                        {% endif %}
+                    {% endif %}
+                    <form method="POST"
+                          action="{{ url_for('sales.delete_call', sale_id=sale.id, call_id=call.id) }}"
+                          onsubmit="return confirm('Supprimer cet appel ?')">
+                        <button type="submit"
+                                style="background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:6px;padding:.2rem .6rem;font-size:.8rem;cursor:pointer"
+                                title="Supprimer l'appel">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Audio player -->
+            <div class="audio-wrapper">
+                <div style="font-size:.75rem;font-weight:600;color:#6b7280;margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.5px">
+                    <i class="bi bi-play-circle me-1 text-primary"></i>Écouter l'enregistrement
+                </div>
+                {% if call.audio_url %}
+                <audio controls preload="metadata">
+                    <source src="{{ call.audio_url }}" type="audio/mpeg">
+                    Votre navigateur ne supporte pas la lecture audio.
+                </audio>
+                {% else %}
+                <div style="font-size:.82rem;color:#9ca3af;padding:.5rem;background:#f3f4f6;border-radius:6px">
+                    <i class="bi bi-file-earmark-music me-1"></i>
+                    Fichier démo — pas d'audio réel ({{ call.recording_file }})
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Transcript -->
+            <div class="transcript-panel">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <h6 style="margin:0"><i class="bi bi-file-text me-1"></i>Transcription</h6>
+                    <button class="collapse-btn" type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#transcript{{ call.id }}"
+                            aria-expanded="true">
+                        Réduire <i class="bi bi-chevron-up"></i>
+                    </button>
+                </div>
+                <div class="collapse show" id="transcript{{ call.id }}">
+                    {% if call.transcript_text %}
+                    <div class="transcript-text" id="transcriptText{{ call.id }}">{{ call.transcript_text }}</div>
+                    {% else %}
+                    <div style="font-size:.82rem;color:#9ca3af;font-style:italic">Aucune transcription disponible.</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Expression results for this call -->
+            {% if call.expression_results %}
+            <div class="expr-panel">
+                <h6><i class="bi bi-list-check me-1"></i>Expressions — Appel {{ call.call_order }}</h6>
+                {% for r in call.expression_results %}
+                <div class="expr-row {{ 'found' if r.found else 'missing' }}" style="margin-bottom:.4rem">
+                    <div class="expr-icon {{ 'found' if r.found else 'missing' }}">
+                        {% if r.found %}<i class="bi bi-check-lg"></i>
+                        {% else %}<i class="bi bi-x-lg"></i>{% endif %}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                        <div class="expr-text">{{ r.expression }}</div>
+                        {% if r.context_snippet and r.found %}
+                        <div style="font-size:.74rem;color:#374151;font-style:italic;margin-top:.2rem">
+                            "{{ r.context_snippet }}"
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if r.found and r.timestamp_sec is not none %}
+                    <div class="expr-ts">
+                        <i class="bi bi-clock me-1"></i>
+                        {{ "%02d:%02d"|format((r.timestamp_sec//60)|int, (r.timestamp_sec%60)|int) }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+        </div><!-- /call-card -->
+        {% endfor %}
+
+        <!-- ── Add call section ─────────────────────────────────── -->
+        <div class="card" style="border:2px dashed #d1d5db;background:#fafafa">
+            <div class="card-body p-4">
+                <h6 style="font-weight:700;margin-bottom:1rem">
+                    <i class="bi bi-plus-circle-fill me-2 text-primary"></i>
+                    Ajouter un enregistrement à cette vente
+                </h6>
+
+                <!-- Real file upload -->
+                <form method="POST" enctype="multipart/form-data"
+                      action="{{ url_for('sales.add_call', sale_id=sale.id) }}" class="mb-3">
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" style="font-size:.8rem">
+                                Fichier audio <span class="text-danger">*</span>
+                            </label>
+                            <input type="file" class="form-control form-control-sm"
+                                   name="audio_file" accept=".mp3,.wav,.m4a,.ogg" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" style="font-size:.8rem">Numéro de téléphone</label>
+                            <input type="text" class="form-control form-control-sm"
+                                   name="phone_number" placeholder="ex: 0612345678" />
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary btn-sm w-100">
+                                <i class="bi bi-upload"></i> Ajouter
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="d-flex align-items-center gap-2" style="font-size:.8rem;color:#9ca3af">
+                    <hr style="flex:1"> ou <hr style="flex:1">
+                </div>
+
+                <!-- Demo call button -->
+                <form method="POST" action="{{ url_for('sales.add_demo_call', sale_id=sale.id) }}" class="mt-2">
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <input type="text" class="form-control form-control-sm"
+                                   name="phone_number" placeholder="Numéro (optionnel pour démo)" />
+                        </div>
+                        <div class="col-md-6">
+                            <button type="submit" class="btn btn-sm w-100"
+                                    style="background:#d97706;color:#fff;border:none">
+                                <i class="bi bi-magic me-1"></i> Ajouter un appel DÉMO
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div><!-- /col-xl-7 -->
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         RIGHT COLUMN — Global verdict + expressions summary
+    ════════════════════════════════════════════════════════════════ -->
+    <div class="col-xl-5">
+
+        <!-- Global verdict -->
+        <div class="verdict-box {{ 'ok' if sale.status == 'OK' else 'ko' if sale.status == 'KO' else 'pending' }}">
+            {% if sale.status == 'OK' %}
+            <div class="v-icon">✅</div>
+            <div class="v-label">VENTE VALIDÉE</div>
+            <div style="font-size:.875rem;color:#065f46;margin-top:.3rem">Toutes les expressions ont été détectées</div>
+            {% elif sale.status == 'KO' %}
+            <div class="v-icon">❌</div>
+            <div class="v-label">VENTE REFUSÉE</div>
+            <div style="font-size:.875rem;color:#9f1239;margin-top:.3rem">Des expressions obligatoires sont manquantes</div>
+            {% else %}
+            <div class="v-icon">⏳</div>
+            <div class="v-label">EN ATTENTE</div>
+            <div style="font-size:.875rem;color:#92400e;margin-top:.3rem">Ajoutez des appels pour analyser la vente</div>
+            {% endif %}
+        </div>
+
+        <!-- Global expression coverage -->
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-shield-check me-2 text-primary"></i>Couverture globale</span>
+                <span style="font-size:.8rem;font-weight:600;color:#1a56db">
+                    {{ found_global }} / {{ total_global }}
+                </span>
+            </div>
+            <div class="card-body p-3">
+                {% if total_global > 0 %}
+                <div class="mb-3">
+                    <div class="progress-thin" style="height:8px">
+                        <div class="progress-fill"
+                             style="width:{{ ((found_global / total_global) * 100)|round }}%;
+                                    background:{{ '#057a55' if found_global == total_global else '#c81e1e' }}">
+                        </div>
+                    </div>
+                    <div style="font-size:.75rem;color:#6b7280;margin-top:.3rem;text-align:right">
+                        {{ ((found_global / total_global) * 100)|round|int }}% de couverture
+                    </div>
+                </div>
+                {% endif %}
+
+                <p style="font-size:.78rem;color:#6b7280;margin-bottom:.75rem">
+                    Une expression est considérée trouvée si elle apparaît dans <strong>au moins un</strong> des appels.
+                </p>
+
+                {% for expr in global_expressions %}
+                <div class="expr-row {{ 'found' if expr.found else 'missing' }}" style="margin-bottom:.4rem">
+                    <div class="expr-icon {{ 'found' if expr.found else 'missing' }}">
+                        {% if expr.found %}<i class="bi bi-check-lg"></i>
+                        {% else %}<i class="bi bi-x-lg"></i>{% endif %}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                        <div class="expr-text">{{ expr.expression }}</div>
+                        {% if expr.description %}
+                        <div class="expr-desc">{{ expr.description }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+
+                {% if not global_expressions %}
+                <p style="font-size:.82rem;color:#9ca3af;text-align:center;padding:1rem 0">
+                    Aucune expression configurée.<br>
+                    <a href="{{ url_for('api.manage_expressions') }}">En ajouter</a>
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Validate sale form -->
+        <div class="card" style="border-color:#a7f3d0;background:#f0fdf4">
+            <div class="card-header" style="background:transparent;border-color:#a7f3d0">
+                <i class="bi bi-patch-check-fill me-2" style="color:#057a55"></i>
+                <span style="color:#065f46;font-weight:700">Valider la vente</span>
+            </div>
+            <div class="card-body p-3">
+                <p style="font-size:.82rem;color:#065f46;margin-bottom:.75rem">
+                    Cliquez pour recalculer et enregistrer le statut final de cette vente.
+                </p>
+                <form method="POST" action="{{ url_for('sales.validate_sale', sale_id=sale.id) }}">
+                    <div class="mb-2">
+                        <textarea class="form-control form-control-sm" name="notes" rows="2"
+                                  placeholder="Notes du validateur (optionnel)…">{{ sale.notes or '' }}</textarea>
+                    </div>
+                    <button type="submit" class="btn w-100 fw-semibold"
+                            style="background:#057a55;color:#fff;border:none">
+                        <i class="bi bi-check2-circle me-1"></i> Valider la vente
+                    </button>
+                </form>
+            </div>
+        </div>
+
+    </div><!-- /col-xl-5 -->
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Make collapse button text toggle when panel opens/closes
+document.querySelectorAll('[data-bs-toggle="collapse"]').forEach(btn => {
+    const target = document.querySelector(btn.dataset.bsTarget);
+    if (!target) return;
+    target.addEventListener('show.bs.collapse', () => {
+        btn.innerHTML = 'Réduire <i class="bi bi-chevron-up"></i>';
+    });
+    target.addEventListener('hide.bs.collapse', () => {
+        btn.innerHTML = 'Afficher <i class="bi bi-chevron-down"></i>';
+    });
+});
+</script>
+{% endblock %}

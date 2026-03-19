@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Gestion des ventes{% endblock %}
+{% block page_title %}Gérer les ventes{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+    <!-- ── Left: Create new sale ────────────────────────────────────── -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header" style="background:linear-gradient(135deg,#1a56db,#1240a8);color:#fff;border:none;border-radius:10px 10px 0 0">
+                <i class="bi bi-briefcase-fill me-2"></i>Créer une nouvelle vente
+            </div>
+            <div class="card-body p-4">
+                <p style="font-size:.85rem;color:#6b7280;margin-bottom:1.25rem">
+                    Une <strong>vente</strong> regroupe tous les appels d'un même client.
+                    Vous pourrez ajouter 1, 2 ou 3 enregistrements après création.
+                </p>
+                <form method="POST" action="{{ url_for('sales.create_sale') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">
+                            Nom du client / Vente <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" name="client_name"
+                               placeholder="ex: Kassette Brahim" required />
+                        <div class="form-text">Exemple : « Vente Kassette Brahim »</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">Nom du conseiller</label>
+                        <input type="text" class="form-control" name="agent_name"
+                               placeholder="ex: Marie Dupont" />
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-plus-circle me-1"></i> Créer la vente
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Right: All sales list ────────────────────────────────────── -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-list-ul me-2 text-primary"></i>Ventes existantes</span>
+                <span class="badge bg-primary rounded-pill">{{ sales|length }}</span>
+            </div>
+            <div class="card-body p-0">
+                {% if sales %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>CLIENT</th>
+                                <th>APPELS</th>
+                                <th>STATUT</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale in sales %}
+                            <tr>
+                                <td>
+                                    <div style="font-weight:600;font-size:.875rem">{{ sale.client_name }}</div>
+                                    <div style="font-size:.75rem;color:#9ca3af">{{ sale.agent_name }}</div>
+                                </td>
+                                <td>
+                                    <span style="background:#e0e7ff;color:#3730a3;padding:.15rem .5rem;border-radius:10px;font-size:.78rem;font-weight:700">
+                                        {{ sale.call_count }} appel{{ 's' if sale.call_count != 1 }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if sale.status == 'OK' %}
+                                        <span class="badge-ok">✓ OK</span>
+                                    {% elif sale.status == 'KO' %}
+                                        <span class="badge-ko">✗ KO</span>
+                                    {% else %}
+                                        <span class="badge-pending">⏳ EN ATTENTE</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('sales.sale_detail', sale_id=sale.id) }}"
+                                       class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-eye"></i> Ouvrir
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4" style="color:#9ca3af;font-size:.85rem">
+                    <i class="bi bi-inbox" style="font-size:2rem"></i>
+                    <p class="mt-2">Aucune vente. Créez-en une à gauche.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

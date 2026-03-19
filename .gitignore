@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Database (contient des données sensibles)
+*.db
+
+# Fichiers audio uploadés
+uploads/
+
+# Variables d'environnement (NE JAMAIS commiter !)
+.env
+
+# Logs
+*.log
+
+# Sensitive JSON / keys
+credentials.json
+service-account.json
+*.key
+*.pem
+*.p12
+
+# Temporary files
+*.tmp
+*.bak
+
+# Ignore local FFmpeg binaries
+ffmpeg-8.0.1-essentials_build/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/

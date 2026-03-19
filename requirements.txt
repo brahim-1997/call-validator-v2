@@ -1,0 +1,14 @@
+# Core web framework
+flask>=3.0.0
+
+# Amazon S3
+boto3>=1.34.0
+
+# Speech-to-text (runs locally, free, no API key needed)
+openai-whisper>=20231117
+
+# Audio processing (required by Whisper)
+ffmpeg-python>=0.2.0
+
+# Utilities
+python-dotenv>=1.0.0

@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Expressions requises{% endblock %}
+{% block page_title %}Gestion des expressions requises{% endblock %}
+
+{% block content %}
+
+<div class="row g-4">
+
+    <!-- ── Expression list ──────────────────────────────────────────── -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-list-check me-2 text-primary"></i>Expressions configurées</span>
+                <span class="badge bg-primary rounded-pill">{{ expressions|length }}</span>
+            </div>
+            <div class="card-body p-0">
+                {% if expressions %}
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>EXPRESSION</th>
+                                <th>DESCRIPTION</th>
+                                <th>STATUT</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for expr in expressions %}
+                            <tr>
+                                <td>
+                                    <code style="font-size:.8rem;background:#f3f4f6;padding:.2rem .4rem;border-radius:4px">
+                                        {{ expr.expression }}
+                                    </code>
+                                </td>
+                                <td style="font-size:.82rem;color:#6b7280">{{ expr.description or '—' }}</td>
+                                <td>
+                                    <span class="{{ 'badge-ok' if expr.active else 'badge-ko' }}">
+                                        {{ 'Actif' if expr.active else 'Inactif' }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <form method="POST"
+                                          action="{{ url_for('api.delete_expression_form', expr_id=expr.id) }}"
+                                          onsubmit="return confirm('Supprimer cette expression ?')">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm"
+                                                style="font-size:.72rem;padding:.2rem .5rem">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5" style="color:#9ca3af;font-size:.875rem">
+                    <i class="bi bi-inbox" style="font-size:2rem"></i>
+                    <p class="mt-2">Aucune expression configurée.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Add expression ───────────────────────────────────────────── -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-plus-circle me-2 text-primary"></i>Ajouter une expression
+            </div>
+            <div class="card-body p-4">
+                <p class="text-muted" style="font-size:.84rem">
+                    Ajoutez les expressions obligatoires que chaque conseiller doit prononcer
+                    pendant l'appel de vente.
+                </p>
+                <form method="POST" action="{{ url_for('api.add_expression_form') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">
+                            Expression obligatoire <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control form-control-sm"
+                               name="expression"
+                               placeholder="ex: appel enregistré"
+                               required />
+                        <div class="form-text">La recherche est insensible à la casse.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:.85rem">Description</label>
+                        <input type="text" class="form-control form-control-sm"
+                               name="description"
+                               placeholder="ex: Mention légale obligatoire" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-plus-lg me-1"></i> Ajouter l'expression
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-3" style="border-color:#bfdbfe;background:#eff6ff">
+            <div class="card-body p-3" style="font-size:.82rem;color:#1e40af">
+                <strong><i class="bi bi-lightbulb me-1"></i> Conseil</strong>
+                <p class="mt-1 mb-0">
+                    Les expressions sont recherchées dans la transcription Whisper. Utilisez des
+                    mots clés courts et phonétiquement distincts pour de meilleurs résultats.
+                    Évitez les accents si Whisper les transcrit parfois sans.
+                </p>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

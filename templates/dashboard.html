@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord{% endblock %}
+{% block page_title %}Tableau de bord — Ventes{% endblock %}
+
+{% block content %}
+
+<!-- ── Stat Cards ──────────────────────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-label" style="color:#6b7280;font-size:.8rem;font-weight:600">TOTAL VENTES</span>
+                <i class="bi bi-briefcase-fill" style="color:#6b7280;font-size:1.1rem"></i>
+            </div>
+            <div class="stat-value">{{ total }}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card" style="border-color:#a7f3d0">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-label" style="color:#057a55;font-weight:600">VALIDÉES (OK)</span>
+                <i class="bi bi-check-circle-fill" style="color:#057a55;font-size:1.1rem"></i>
+            </div>
+            <div class="stat-value" style="color:#057a55">{{ ok }}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card" style="border-color:#fca5a5">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-label" style="color:#c81e1e;font-weight:600">REFUSÉES (KO)</span>
+                <i class="bi bi-x-circle-fill" style="color:#c81e1e;font-size:1.1rem"></i>
+            </div>
+            <div class="stat-value" style="color:#c81e1e">{{ ko }}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card" style="border-color:#fde68a">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-label" style="color:#92400e;font-weight:600">EN ATTENTE</span>
+                <i class="bi bi-hourglass-split" style="color:#92400e;font-size:1.1rem"></i>
+            </div>
+            <div class="stat-value" style="color:#92400e">{{ pending }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Action Bar ──────────────────────────────────────────────────────── -->
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h3 style="font-size:1rem;font-weight:600;margin:0">Toutes les ventes</h3>
+        <p style="font-size:.8rem;color:#6b7280;margin:0">{{ total }} vente(s) enregistrée(s)</p>
+    </div>
+    <a href="{{ url_for('sales.sales_list') }}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg me-1"></i> Nouvelle vente
+    </a>
+</div>
+
+<!-- ── Sales Table ─────────────────────────────────────────────────────── -->
+<div class="card">
+    {% if sales %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>CLIENT / VENTE</th>
+                    <th>CONSEILLER</th>
+                    <th>APPELS</th>
+                    <th>DURÉE TOTALE</th>
+                    <th>EXPRESSIONS</th>
+                    <th>STATUT</th>
+                    <th>DATE</th>
+                    <th>ACTION</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sale in sales %}
+                <tr>
+                    <td>
+                        <div style="font-weight:600;font-size:.9rem">{{ sale.client_name }}</div>
+                        <div style="font-size:.75rem;color:#9ca3af">ID #{{ sale.id }}</div>
+                    </td>
+                    <td style="font-size:.875rem">{{ sale.agent_name }}</td>
+                    <td>
+                        <span style="background:#e0e7ff;color:#3730a3;padding:.2rem .55rem;border-radius:12px;font-size:.78rem;font-weight:700">
+                            {{ sale.call_count }} appel{{ 's' if sale.call_count != 1 }}
+                        </span>
+                    </td>
+                    <td>
+                        <span style="font-family:'JetBrains Mono',monospace;font-size:.82rem">
+                            {{ sale.duration_fmt }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if sale.total_expressions and sale.total_expressions > 0 %}
+                        <div style="min-width:80px">
+                            <span style="font-size:.78rem;font-weight:600">
+                                {{ sale.found_expressions or 0 }} / {{ sale.total_expressions }}
+                            </span>
+                            <div class="progress-thin">
+                                <div class="progress-fill"
+                                     style="width:{{ ((sale.found_expressions or 0) / sale.total_expressions * 100)|round }}%;
+                                            background:{{ '#057a55' if (sale.found_expressions or 0) == sale.total_expressions else '#c81e1e' }}">
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <span style="color:#9ca3af;font-size:.78rem">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if sale.status == 'OK' %}
+                            <span class="badge-ok">✓ OK</span>
+                        {% elif sale.status == 'KO' %}
+                            <span class="badge-ko">✗ KO</span>
+                        {% else %}
+                            <span class="badge-pending">⏳ EN ATTENTE</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span style="font-size:.78rem;color:#6b7280">
+                            {{ sale.created_at[:16] if sale.created_at else '—' }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('sales.sale_detail', sale_id=sale.id) }}"
+                           class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-eye me-1"></i>Voir / Valider
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+        <i class="bi bi-briefcase" style="font-size:3rem;color:#d1d5db"></i>
+        <h5 class="mt-3" style="color:#6b7280">Aucune vente enregistrée</h5>
+        <p style="color:#9ca3af;font-size:.875rem">
+            Commencez par créer une vente, puis ajoutez-y des enregistrements d'appels.
+        </p>
+        <a href="{{ url_for('sales.sales_list') }}" class="btn btn-primary mt-1">
+            <i class="bi bi-plus-lg me-1"></i> Créer une vente
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
